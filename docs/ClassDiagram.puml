@@ -1,0 +1,247 @@
+@startuml ClassDiagram_Toko_Roti_Babeh
+title Class Diagram Toko Roti Babeh
+
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam dpi 170
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 12
+skinparam ClassBorderColor #444444
+skinparam ArrowColor #444444
+skinparam nodesep 25
+skinparam ranksep 70
+hide empty members
+skinparam legendBackgroundColor #FFFFFF
+skinparam legendBorderColor #888888
+
+' ===== Framework (bawaan PHP / Laravel) =====
+class Exception
+abstract class Controller
+class Model
+class Authenticatable
+
+' ===== Custom exception (pewarisan) =====
+abstract class BakeryException #FBD5D5
+class EmptyCartException #FBD5D5 {
+  +customerName: string
+}
+class ProductNotFoundException #FBD5D5 {
+  +productId: int
+}
+class InvalidStatusTransitionException #FBD5D5 {
+  +from: OrderStatus
+  +to: OrderStatus
+}
+
+' ===== Enum berperilaku =====
+enum OrderStatus #FFF3C4 {
+  Baru
+  Diproses
+  Selesai
+  +label(): string
+  +next(): ?OrderStatus
+  +transitionTo(target): OrderStatus
+}
+enum Role #FFF3C4 {
+  Admin
+  User
+  +label(): string
+  +homePath(): string
+}
+
+' ===== Interface diskon =====
+interface DiscountPolicy #D6E6FA {
+  +discount(total: int): int
+}
+class NoDiscount #D8F0D8 {
+  +discount(total: int): int
+}
+class BulkDiscount #D8F0D8 {
+  +discount(total: int): int
+}
+
+' ===== Domain (komposisi) =====
+class Cart #D8F0D8 {
+  -items: CartItem[]
+  +addItem(...): void
+  +items(): array
+  +isEmpty(): bool
+  +total(): int
+}
+class CartItem #D8F0D8 {
+  +productId: int
+  +name: string
+  +price: int
+  +qty: int
+  +subtotal(): int
+}
+
+' ===== Repository Pattern =====
+interface ProductRepositoryInterface #D6E6FA {
+  +all(): iterable
+  +findMany(ids): iterable
+  +findOrFail(id): Product
+  +create(data): void
+  +update(id, data): void
+  +delete(id): void
+}
+interface OrderRepositoryInterface #D6E6FA {
+  +all(): iterable
+  +createWithItems(data, items): int
+  +statusOf(id): OrderStatus
+  +updateStatus(id, status): void
+}
+class EloquentProductRepository #CFEFF0 {
+  +all()
+  +findMany()
+  +findOrFail()
+  +create()
+  +update()
+  +delete()
+}
+class EloquentOrderRepository #CFEFF0 {
+  +all()
+  +createWithItems()
+  +statusOf()
+  +updateStatus()
+}
+
+' ===== Service =====
+class CartService #E8DAF5 {
+  -products: ProductRepositoryInterface
+  +add(id): void
+  +remove(id): void
+  +clear(): void
+  +current(): Cart
+}
+class CheckoutService #E8DAF5 {
+  -orders: OrderRepositoryInterface
+  -policy: DiscountPolicy
+  +checkout(cart, name, date): int
+}
+class OrderStatusService #E8DAF5 {
+  -orders: OrderRepositoryInterface
+  +change(id, target): void
+}
+
+' ===== Controller dan middleware =====
+class ShopController #E5E5E5 {
+  -products: ProductRepositoryInterface
+  +index()
+}
+class CartController #E5E5E5 {
+  -carts: CartService
+  +index()
+  +add()
+  +remove()
+  +checkout()
+}
+class AdminProductController #E5E5E5 {
+  -products: ProductRepositoryInterface
+  -orders: OrderRepositoryInterface
+  +index()
+  +create()
+  +store()
+  +edit()
+  +update()
+  +destroy()
+  +status()
+}
+class AuthController #E5E5E5 {
+  +form()
+  +login()
+  +registerForm()
+  +register()
+  +logout()
+}
+class AdminOnly <<middleware>> #E5E5E5 {
+  +handle(request, next)
+}
+
+' ===== Model =====
+class Product #FFE2C2 {
+  name
+  description
+  price
+}
+class Order #FFE2C2 {
+  customer_name
+  pickup_date
+  total
+  status: OrderStatus
+  +items()
+}
+class OrderItem #FFE2C2 {
+  product_name
+  price
+  qty
+}
+class User #FFE2C2 {
+  name
+  email
+  password
+  role: Role
+  +isAdmin(): bool
+}
+
+' ===== Pewarisan =====
+Exception <|-- BakeryException
+BakeryException <|-- EmptyCartException
+BakeryException <|-- ProductNotFoundException
+BakeryException <|-- InvalidStatusTransitionException
+Controller <|-- ShopController
+Controller <|-- CartController
+Controller <|-- AdminProductController
+Controller <|-- AuthController
+Model <|-- Product
+Model <|-- Order
+Model <|-- OrderItem
+Authenticatable <|-- User
+
+' ===== Realisasi interface =====
+DiscountPolicy <|.. NoDiscount
+DiscountPolicy <|.. BulkDiscount
+ProductRepositoryInterface <|.. EloquentProductRepository
+OrderRepositoryInterface <|.. EloquentOrderRepository
+
+' ===== Komposisi =====
+Cart "1" *-- "0..*" CartItem
+Order "1" *-- "1..*" OrderItem
+
+' ===== Dependency injection lewat constructor =====
+CartService --> ProductRepositoryInterface
+CheckoutService --> OrderRepositoryInterface
+CheckoutService --> DiscountPolicy
+OrderStatusService --> OrderRepositoryInterface
+ShopController --> ProductRepositoryInterface
+CartController --> CartService
+AdminProductController --> ProductRepositoryInterface
+AdminProductController --> OrderRepositoryInterface
+
+' ===== Dependensi =====
+CartController ..> CheckoutService
+AdminProductController ..> OrderStatusService
+CartService ..> Cart
+CheckoutService ..> Cart
+CheckoutService ..> EmptyCartException : throws
+OrderStatus ..> InvalidStatusTransitionException : throws
+EloquentProductRepository ..> ProductNotFoundException : throws
+OrderStatusService ..> OrderStatus
+Order ..> OrderStatus
+User ..> Role
+AdminOnly ..> User
+
+legend left
+  |<#FFF3C4>   | Enum |
+  |<#D6E6FA>   | Interface |
+  |<#CFEFF0>   | Repository |
+  |<#D8F0D8>   | Domain / diskon |
+  |<#E8DAF5>   | Service |
+  |<#E5E5E5>   | Controller / middleware |
+  |<#FFE2C2>   | Model |
+  |<#FBD5D5>   | Custom exception |
+  Panah tertutup = pewarisan, putus-putus = realisasi interface
+  Belah ketupat = komposisi, panah terbuka = asosiasi / dependensi
+endlegend
+@enduml

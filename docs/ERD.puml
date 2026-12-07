@@ -1,0 +1,70 @@
+﻿@startuml ERD_Toko_Roti_Babeh
+title ERD Toko Roti Babeh
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam dpi 170
+skinparam entity {
+  BackgroundColor #FDF6EC
+  BorderColor #7B4A2B
+}
+
+entity "users" as users {
+  * id : bigint <<PK>>
+  --
+  * name : varchar(255)
+  * email : varchar(255) <<unique>>
+  email_verified_at : timestamp
+  * password : varchar(255)
+  * role : varchar(255) = 'user'
+  remember_token : varchar(100)
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity "products" as products {
+  * id : bigint <<PK>>
+  --
+  * name : varchar(255)
+  description : text
+  * price : int unsigned
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity "orders" as orders {
+  * id : bigint <<PK>>
+  --
+  * customer_name : varchar(255)
+  * pickup_date : date
+  * total : int unsigned
+  * status : varchar(255) = 'baru'
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity "order_items" as order_items {
+  * id : bigint <<PK>>
+  --
+  * order_id : bigint <<FK>>
+  * product_name : varchar(255)
+  * price : int unsigned
+  * qty : int unsigned
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+orders ||--|{ order_items : "memiliki"
+
+note bottom of order_items
+  product_name dan price disimpan sebagai salinan
+  saat checkout, sehingga pesanan lama tetap utuh
+  walaupun roti di tabel products diubah atau dihapus.
+end note
+
+note bottom of users
+  role: 'admin' atau 'user'
+end note
+
+@enduml

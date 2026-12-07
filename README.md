@@ -1,10 +1,3 @@
-# Kelompok
-
-Anggota Kelompok :
--Rakha athallah fawwaz / 4525210061
--
-
-
 # 🍞 Toko Roti Babeh
 
 Aplikasi web pemesanan roti berbasis **Laravel 12** dengan pemisahan peran **admin** dan **user**.
@@ -138,6 +131,39 @@ Aplikasi ini mengembalikan halaman HTML. Kolom **Hasil** berisi status HTTP dan 
 | DELETE | `/admin/products/{id}` | Hapus roti | `302` kembali |
 | PATCH | `/admin/orders/{id}/status` | Ubah status pesanan (`status`: `diproses` atau `selesai`) | Berhasil: `302` kembali. Status tidak berurutan: pesan dari `InvalidStatusTransitionException` |
 
+## ERD
+
+Entity Relationship Diagram database Toko Roti Babeh.
+
+![ERD Toko Roti Babeh](docs/diagram/ERD.png)
+
+Sumber diagram (PlantUML): [docs/diagram/ERD.puml](docs/diagram/ERD.puml)
+
+## Class Diagram
+
+Class Diagram yang menunjukkan pewarisan, komposisi, interface, enum, dan Repository Pattern.
+
+![Class Diagram Toko Roti Babeh](docs/diagram/ClassDiagram.png)
+
+Sumber diagram (PlantUML): [docs/diagram/ClassDiagram.puml](docs/diagram/ClassDiagram.puml)
+
+## Tim Pengembang
+
+| No | Nama | NPM | Peran |
+|---|---|---|---|
+| 1 | Rakha Athallah Fawwaz | 4525210061 | Pengembang (seluruh pengerjaan) |
+
+### Rincian Kontribusi
+
+**Rakha Athallah Fawwaz (4525210061)**
+- **Database:** perancangan tabel, migration, seeder, dan model Eloquent
+- **OOP:** pewarisan exception, komposisi `Cart` dan `CartItem`, interface `DiscountPolicy`, enum `OrderStatus` dan `Role`
+- **Arsitektur:** Repository Pattern dengan dependency injection lewat constructor, serta service
+- **Backend:** controller, route, dan autentikasi dengan role admin dan user
+- **Frontend:** tampilan Blade (menu, keranjang, login, dan dashboard admin)
+- **Pengujian:** unit test dengan PHPUnit
+- **Dokumentasi:** ERD, Class Diagram, dan README
+
 ## Struktur Singkat
 ```
 app/
@@ -150,5 +176,6 @@ app/
 ├── Models/         # Product, Order, OrderItem, User
 ├── Repositories/   # EloquentProductRepository, EloquentOrderRepository
 └── Services/       # CartService, CheckoutService, OrderStatusService
+docs/diagram/       # ERD dan Class Diagram
 tests/Unit/         # Unit test
 ```
