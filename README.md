@@ -1,181 +1,175 @@
-# 🍞 Toko Roti Babeh
+# Toko Roti Babeh
 
-Aplikasi web pemesanan roti berbasis **Laravel 12** dengan pemisahan peran **admin** dan **user**.
+Toko Roti Babeh adalah REST API yang dibangun dengan framework Laravel 12 dan PHP 8.4 untuk Tugas Besar Praktikum Pemrograman Berorientasi Objek kelas A. API ini berfungsi untuk mengelola daftar roti dan pesanan pelanggan, termasuk menghitung diskon otomatis dan melacak status pesanan. Semua respons berupa JSON, tanpa tampilan web.
 
 ## Penjelasan Project
 
-**Toko Roti Babeh** adalah aplikasi pemesanan roti online untuk pelanggan toko roti dan pengelolanya.
+**Aplikasi apa:** API untuk toko roti yang mengelola data **roti** (nama, deskripsi, harga) dan **pesanan** beserta item pesanannya (nama pemesan, tanggal ambil, total, status).
 
-- **Untuk siapa:** pembeli (user) yang ingin memesan roti dan mengambilnya pada tanggal tertentu, serta admin toko yang mengelola menu dan pesanan.
-- **Masalah yang diselesaikan:** pemesanan roti yang masih manual (lewat chat atau datang langsung) sering membuat pesanan terlewat dan stok sulit dikelola. Aplikasi ini mencatat pesanan beserta tanggal ambil, menghitung diskon otomatis, dan melacak status pesanan.
+**Untuk siapa:** aplikasi web atau mobile yang membutuhkan backend toko roti, serta admin toko yang mencoba API lewat Thunder Client atau Postman.
 
-### Fitur
-- Registrasi dan login satu pintu, dengan peran **admin** dan **user**
-- Daftar menu roti, keranjang, dan checkout (pembeli hanya memilih tanggal ambil)
-- Diskon otomatis 10% untuk belanja minimal Rp50.000
-- Admin: kelola menu (tambah, ubah, hapus) dan ubah status pesanan (Baru → Diproses → Selesai)
+**Fitur utama:**
 
-### Penerapan OOP
-| Konsep | Implementasi |
-|---|---|
-| Pewarisan | `BakeryException` → `EmptyCartException`, `ProductNotFoundException`, `InvalidStatusTransitionException` |
-| Komposisi | `Cart` membuat dan memiliki `CartItem` |
-| Interface | `DiscountPolicy` → `NoDiscount`, `BulkDiscount` |
-| Enum berperilaku | `OrderStatus` (`label`, `next`, `transitionTo`), `Role` (`label`, `homePath`) |
-| Custom exception | Membawa data: `customerName`, `productId`, `from` dan `to` |
-| Repository Pattern + DI | `ProductRepositoryInterface`, `OrderRepositoryInterface`, injeksi lewat constructor |
+- Mengelola roti: melihat, menambah, mengubah, dan menghapus (CRUD)
+- Membuat pesanan berisi beberapa roti, dengan diskon yang dihitung otomatis
+- Melihat daftar pesanan dan detail satu pesanan
+- Mengubah status pesanan secara berurutan: `baru`, `diproses`, `selesai`
+- Respons error berbentuk JSON yang membawa data penyebab error
+
+**Aturan bisnis yang dijaga:**
+
+- Belanja minimal Rp50.000 mendapat diskon 10%
+- Pesanan tidak boleh kosong, dan semua roti yang dipesan harus ada
+- Status pesanan hanya boleh maju berurutan (`baru` ke `diproses` ke `selesai`) dan tidak boleh melompat
+- Tanggal ambil tidak boleh sebelum hari ini
+
+## Pemenuhan Syarat Teknis
+
+| No | Syarat | Wujud di project |
+|---|---|---|
+| 1 | Minimal 8 class, satu tanggung jawab | Controller (`ProductController`, `OrderController`), Service (`OrderService`, `OrderStatusService`), Repository (`EloquentProductRepository`, `EloquentOrderRepository`), Model (`Product`, `Order`, `OrderItem`), Resource (`ProductResource`, `OrderResource`), Domain (`Cart`, `CartItem`) |
+| 2 | Inheritance dan composition | Inheritance: `BakeryException` menjadi induk `ProductNotFoundException`, `OrderNotFoundException`, `EmptyCartException`, dan `InvalidStatusTransitionException`. Composition: `Cart` tersusun dari objek `CartItem`, dan `Order` memiliki `OrderItem` |
+| 3 | Interface dengan minimal 2 implementasi | `DiscountPolicy` diimplementasikan oleh `NoDiscount` dan `BulkDiscount` |
+| 4 | Enum dengan behavior | `OrderStatus` dengan method `label()`, `next()`, dan `transitionTo()` |
+| 5 | Minimal 3 custom exception yang membawa data | `ProductNotFoundException` (`productId`), `OrderNotFoundException` (`orderId`), `EmptyCartException` (`customerName`), `InvalidStatusTransitionException` (`from`, `to`) |
+| 6 | Repository pattern dan DI lewat constructor | Binding di `app/Providers/AppServiceProvider.php`: `ProductRepositoryInterface` ke `EloquentProductRepository`, `OrderRepositoryInterface` ke `EloquentOrderRepository`, `DiscountPolicy` ke `BulkDiscount` |
+| 7 | Minimal 8 unit test lulus | Unit test di `tests/Unit`, dijalankan dengan `php artisan test` |
+| 8 | Class diagram (PlantUML) dan ERD | `docs/diagram/` |
 
 ## Instalasi
 
-### Kebutuhan
-- PHP 8.2 atau lebih baru (ekstensi: `mbstring`, `openssl`, `pdo_mysql`, `fileinfo`, `zip`)
+### Prasyarat
+
+Sebelum memulai, pastikan perangkat sudah memiliki:
+
+- PHP >= 8.2
 - Composer
-- MySQL (misalnya dari XAMPP)
+- MySQL (melalui Laragon atau XAMPP, nyalakan dulu MySQL-nya)
+- Git
+- Thunder Client (ekstensi VS Code) atau Postman untuk mencoba endpoint
 
-### Langkah
-1. Clone repository
-   ```bash
-   git clone <URL-REPOSITORY-ANDA>
-   cd TubesPBO
-   ```
-2. Pasang dependency
-   ```bash
-   composer install
-   ```
-3. Salin file environment dan buat app key
-   ```bash
-   copy .env.example .env      # Windows (cmd)
-   # cp .env.example .env      # Linux / macOS
-   php artisan key:generate
-   ```
-4. Nyalakan **MySQL** (XAMPP Control Panel → Start pada MySQL)
-5. Atur database di file `.env`
-   ```env
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=tokoroti_babeh
-   DB_USERNAME=root
-   DB_PASSWORD=
-   ```
-   Kalau database belum ada, `php artisan migrate` akan menawarkan untuk membuatnya (jawab `yes`).
-6. Jalankan migrasi dan isi data awal
-   ```bash
-   php artisan migrate --seed
-   ```
-7. Jalankan server
-   ```bash
-   php artisan serve
-   ```
-8. Buka **http://127.0.0.1:8000**. Pengunjung yang belum login diarahkan ke halaman login.
+### 1. Clone Repository
 
-### Akun admin (dari seeder)
-| Email | Password |
-|---|---|
-| `admin@rotibabeh.test` | `<ISI PASSWORD DARI database/seeders/DatabaseSeeder.php>` |
-
-Akun user dibuat sendiri lewat halaman **Daftar** (`/register`).
-
-### Menjalankan unit test
 ```bash
-php artisan test --testsuite=Unit
+git clone https://github.com/[username]/[nama-repository].git
+cd [nama-repository]
 ```
+
+### 2. Install Dependensi
+
+```bash
+composer install
+```
+
+### 3. Konfigurasi Environment (.env)
+
+Untuk Windows (CMD):
+
+```bash
+copy .env.example .env
+```
+
+Untuk Mac, Linux, Git Bash, atau PowerShell:
+
+```bash
+cp .env.example .env
+```
+
+Lalu sesuaikan koneksi database di file `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=tokoroti_babeh
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+### 4. Generate Application Key
+
+```bash
+php artisan key:generate
+```
+
+### 5. Setup Database
+
+Buat tabel sekaligus isi data dummy (5 roti):
+
+```bash
+php artisan migrate --seed
+```
+
+Untuk mengosongkan database dan mengisi ulang dari awal:
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+### 6. Jalankan Server
+
+```bash
+php artisan serve
+```
+
+API dapat diakses di `http://localhost:8000/api/...`.
+
+### 7. Jalankan Unit Test
+
+```bash
+php artisan test
+```
+
+### 8. Import Collection API
+
+Import file `docs/collection/Toko-Roti-Babeh.postman_collection.json` ke Thunder Client atau Postman, lalu jalankan request secara berurutan. Jalankan dari database yang baru (`php artisan migrate:fresh --seed`) agar ID pada contoh sesuai.
 
 ## Alur Penggunaan
 
-### Sebagai user (pembeli)
-1. Buka `/register`, buat akun. Setelah berhasil, otomatis login (atau masuk lewat `/login`).
-2. Di halaman menu `/`, klik **+ Pesan** pada roti yang diinginkan.
-3. Buka `/cart` untuk melihat keranjang, subtotal, diskon, dan total.
-4. Pilih **tanggal ambil**, lalu klik **Checkout**. Nama pemesan diambil dari akun.
-5. Setelah berhasil, muncul pesan "Pesanan berhasil dibuat".
-
-### Sebagai admin
-1. Buka `/login`, masuk dengan akun admin. Otomatis diarahkan ke `/admin/products`.
-2. Kelola menu: **Tambah Roti** (`/admin/products/create`), **Edit**, atau **Hapus**.
-3. Di bagian **Pesanan Masuk**, klik tombol status untuk mengubah **Baru → Diproses → Selesai**.
-4. Klik **Logout** untuk keluar.
-
-> User biasa yang membuka `/admin/*` mendapat respons **403 Forbidden**.
+1. Lihat daftar roti lewat `GET /api/products`.
+2. (Opsional) Tambah roti baru lewat `POST /api/products`, lalu ubah atau hapus lewat `PUT` dan `DELETE /api/products/{id}`.
+3. Buat pesanan lewat `POST /api/orders` dengan mengirim nama pemesan, tanggal ambil, dan daftar roti beserta jumlahnya.
+4. Lihat hasilnya lewat `GET /api/orders` atau `GET /api/orders/{id}`.
+5. Ubah status pesanan secara berurutan lewat `PATCH /api/orders/{id}/status`: `diproses`, lalu `selesai`.
 
 ## Endpoint
 
-Aplikasi ini mengembalikan halaman HTML. Kolom **Hasil** berisi status HTTP dan perilaku respons.
+Semua request memakai header `Accept: application/json`.
 
-### Autentikasi (hanya untuk yang belum login)
+<!-- TODO: setelah API berjalan, ganti semua JSON di bawah dengan respons asli dari Postman atau Thunder Client -->
+
 | Method | URL | Deskripsi | Hasil |
 |---|---|---|---|
-| GET | `/login` | Halaman login | `200 OK`, form login |
-| POST | `/login` | Proses login (`email`, `password`) | Berhasil: `302` ke `/` (user) atau `/admin/products` (admin). Gagal: `302` kembali ke `/login` dengan pesan "Email atau password salah" |
-| GET | `/register` | Halaman pendaftaran | `200 OK`, form daftar |
-| POST | `/register` | Buat akun user (`name`, `email`, `password`, `password_confirmation`) | Berhasil: `302` ke `/` dan langsung login. Gagal validasi: `302` kembali dengan pesan error |
+| GET | `http://localhost:8000/api/products` | Menampilkan semua roti | **200**<br>`{"data":[{"id":1,"name":"Roti Cokelat","description":"Roti lembut isi cokelat lumer","price":8000}]}` |
+| GET | `http://localhost:8000/api/products/1` | Menampilkan satu roti berdasarkan ID | **200**<br>`{"data":{"id":1,"name":"Roti Cokelat","description":"Roti lembut isi cokelat lumer","price":8000}}` |
+| POST | `http://localhost:8000/api/products` | Menambahkan roti baru<br>Body: `{"name":"Roti Pandan","description":"Roti lembut aroma pandan","price":12000}` | **201**<br>`{"message":"Roti berhasil ditambahkan","data":{"id":6,"name":"Roti Pandan","description":"Roti lembut aroma pandan","price":12000}}` |
+| PUT | `http://localhost:8000/api/products/6` | Mengubah data roti<br>Body: `{"name":"Roti Pandan Spesial","description":"Roti pandan isi keju","price":13000}` | **200**<br>`{"message":"Roti berhasil diperbarui","data":{"id":6,"name":"Roti Pandan Spesial","description":"Roti pandan isi keju","price":13000}}` |
+| DELETE | `http://localhost:8000/api/products/6` | Menghapus roti berdasarkan ID | **200**<br>`{"message":"Roti berhasil dihapus"}` |
+| GET | `http://localhost:8000/api/orders` | Menampilkan semua pesanan | **200**<br>`{"data":[{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}]}` |
+| GET | `http://localhost:8000/api/orders/1` | Menampilkan satu pesanan berdasarkan ID | **200**<br>`{"data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
+| POST | `http://localhost:8000/api/orders` | Membuat pesanan baru<br>Body: `{"customer_name":"Budi","pickup_date":"2027-12-31","items":[{"product_id":1,"qty":2},{"product_id":2,"qty":1}]}` | **201**<br>`{"message":"Pesanan berhasil dibuat","data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
+| PATCH | `http://localhost:8000/api/orders/1/status` | Mengubah status pesanan<br>Body: `{"status":"diproses"}` | **200**<br>`{"message":"Status pesanan diperbarui","data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"diproses","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
 
-### Pembeli (wajib login)
-| Method | URL | Deskripsi | Hasil |
-|---|---|---|---|
-| GET | `/` | Daftar menu roti | `200 OK`, kartu menu |
-| GET | `/cart` | Lihat keranjang, diskon, dan total | `200 OK`, ringkasan keranjang |
-| POST | `/cart/{product}` | Tambah satu roti ke keranjang | `302` kembali, pesan "Ditambahkan ke keranjang" |
-| DELETE | `/cart/{id}` | Hapus roti dari keranjang | `302` kembali |
-| POST | `/checkout` | Buat pesanan (`pickup_date`, minimal hari ini) | Berhasil: `302` ke `/`, pesan "Pesanan berhasil dibuat". Keranjang kosong: `302` dengan pesan dari `EmptyCartException` |
-| POST | `/logout` | Keluar | `302` ke `/login` |
+## Contoh Respons Error
 
-### Admin (wajib login sebagai admin)
-| Method | URL | Deskripsi | Hasil |
-|---|---|---|---|
-| GET | `/admin/products` | Dashboard: daftar roti dan pesanan masuk | `200 OK` (user biasa: `403`) |
-| GET | `/admin/products/create` | Form tambah roti | `200 OK` |
-| POST | `/admin/products` | Simpan roti baru (`name`, `description`, `price`) | `302` ke `/admin/products` |
-| GET | `/admin/products/{id}/edit` | Form ubah roti | `200 OK` |
-| PUT | `/admin/products/{id}` | Perbarui roti | `302` ke `/admin/products` |
-| DELETE | `/admin/products/{id}` | Hapus roti | `302` kembali |
-| PATCH | `/admin/orders/{id}/status` | Ubah status pesanan (`status`: `diproses` atau `selesai`) | Berhasil: `302` kembali. Status tidak berurutan: pesan dari `InvalidStatusTransitionException` |
+| Kondisi | Method dan URL | Hasil |
+|---|---|---|
+| Roti tidak ditemukan | GET `http://localhost:8000/api/products/999` | **404**<br>`{"message":"Roti dengan ID 999 tidak ditemukan.","error":"product_not_found","data":{"product_id":999}}` |
+| Pesanan tidak ditemukan | GET `http://localhost:8000/api/orders/999` | **404**<br>`{"message":"Pesanan dengan ID 999 tidak ditemukan.","error":"order_not_found","data":{"order_id":999}}` |
+| Validasi gagal | POST `http://localhost:8000/api/products`<br>Body: `{}` | **422**<br>`{"message":"The name field is required. (and 1 more error)","errors":{"name":["The name field is required."],"price":["The price field is required."]}}` |
+| Pesanan kosong | POST `http://localhost:8000/api/orders`<br>Body: `{"customer_name":"Budi","pickup_date":"2027-12-31","items":[]}` | **422**<br>`{"message":"Keranjang milik Budi masih kosong.","error":"empty_cart","data":{"customer_name":"Budi"}}` |
+| Status melompat | PATCH `http://localhost:8000/api/orders/1/status`<br>Body: `{"status":"selesai"}` (saat status masih `baru`) | **422**<br>`{"message":"Status baru tidak bisa diubah ke selesai.","error":"invalid_status_transition","data":{"from":"baru","to":"selesai"}}` |
 
 ## ERD
 
-Entity Relationship Diagram database Toko Roti Babeh.
-
-![ERD Toko Roti Babeh](docs/diagram/ERD.png)
-
-Sumber diagram (PlantUML): [docs/diagram/ERD.puml](docs/diagram/ERD.puml)
+![ERD](docs/diagram/ERD.png)
 
 ## Class Diagram
 
-Class Diagram yang menunjukkan pewarisan, komposisi, interface, enum, dan Repository Pattern.
-
-![Class Diagram Toko Roti Babeh](docs/diagram/ClassDiagram.png)
-
-Sumber diagram (PlantUML): [docs/diagram/ClassDiagram.puml](docs/diagram/ClassDiagram.puml)
+![Class Diagram](docs/diagram/ClassDiagram.png)
 
 ## Tim Pengembang
 
-| No | Nama | NPM | Peran |
-|---|---|---|---|
-| 1 | Rakha Athallah Fawwaz | 4525210061 | Pengembang (seluruh pengerjaan) |
-
-### Rincian Kontribusi
-
-**Rakha Athallah Fawwaz (4525210061)**
-- **Database:** perancangan tabel, migration, seeder, dan model Eloquent
-- **OOP:** pewarisan exception, komposisi `Cart` dan `CartItem`, interface `DiscountPolicy`, enum `OrderStatus` dan `Role`
-- **Arsitektur:** Repository Pattern dengan dependency injection lewat constructor, serta service
-- **Backend:** controller, route, dan autentikasi dengan role admin dan user
-- **Frontend:** tampilan Blade (menu, keranjang, login, dan dashboard admin)
-- **Pengujian:** unit test dengan PHPUnit
-- **Dokumentasi:** ERD, Class Diagram, dan README
-
-## Struktur Singkat
-```
-app/
-├── Contracts/      # Interface (DiscountPolicy, repository)
-├── Discounts/      # NoDiscount, BulkDiscount
-├── Domain/         # Cart, CartItem
-├── Enums/          # OrderStatus, Role
-├── Exceptions/     # BakeryException dan turunannya
-├── Http/           # Controller dan middleware AdminOnly
-├── Models/         # Product, Order, OrderItem, User
-├── Repositories/   # EloquentProductRepository, EloquentOrderRepository
-└── Services/       # CartService, CheckoutService, OrderStatusService
-docs/diagram/       # ERD dan Class Diagram
-tests/Unit/         # Unit test
-```
+| Nama | NPM | Kontribusi |
+|---|---|---|
+| Rakha Athallah Fawwaz | 4525210061 | Seluruh pengerjaan: database dan migration, penerapan OOP (inheritance, composition, interface, enum, custom exception), repository pattern, service, controller API, unit test, ERD, class diagram, dan dokumentasi |

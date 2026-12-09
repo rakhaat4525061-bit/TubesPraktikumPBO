@@ -16,7 +16,7 @@ class EloquentProductRepository implements ProductRepositoryInterface
         return Product::find($id) ?? throw new ProductNotFoundException($id);
     }
 
-    public function create(array $data): void { Product::create($data); }
+    public function create(array $data): Product { return Product::create($data); }
 
     public function update(int $id, array $data): void { $this->findOrFail($id)->update($data); }
 
