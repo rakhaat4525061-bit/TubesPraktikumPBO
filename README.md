@@ -1,40 +1,43 @@
-# Toko Roti Babeh
+# BILling Warnet
 
-Toko Roti Babeh adalah REST API yang dibangun dengan framework Laravel 12 dan PHP 8.4 untuk Tugas Besar Praktikum Pemrograman Berorientasi Objek kelas A. API ini berfungsi untuk mengelola daftar roti dan pesanan pelanggan, termasuk menghitung diskon otomatis dan melacak status pesanan. Semua respons berupa JSON, tanpa tampilan web.
+> **BILling Warnet** adalah REST API yang dibangun dengan framework Laravel dan PHP 8.4 untuk Tugas Besar Praktikum Pemrograman Berorientasi Objek kelas A. API ini berfungsi untuk mengelola data pelanggan, unit komputer warnet, serta proses reservasi komputer dengan perhitungan tarif berbasis strategi dan validasi aturan bisnis. Semua respons berupa JSON, tanpa tampilan web.
+
+---
 
 ## Penjelasan Project
 
-**Aplikasi apa:** API untuk toko roti yang mengelola data **roti** (nama, deskripsi, harga) dan **pesanan** beserta item pesanannya (nama pemesan, tanggal ambil, total, status).
+**Aplikasi apa:** Sistem backend REST API manajemen reservasi dan billing komputer warnet yang mengelola data pelanggan (`customers`), unit komputer (`computers`), dan transaksi reservasi (`reservations`).
 
-**Untuk siapa:** aplikasi web atau mobile yang membutuhkan backend toko roti, serta admin toko yang mencoba API lewat Thunder Client atau Postman.
+**Untuk siapa:** Operator atau kasir warnet yang membutuhkan layanan backend API untuk mencatat pelanggan, mengecek ketersediaan unit komputer, dan memproses reservasi serta saldo pelanggan.
 
 **Fitur utama:**
 
-- Mengelola roti: melihat, menambah, mengubah, dan menghapus (CRUD)
-- Membuat pesanan berisi beberapa roti, dengan diskon yang dihitung otomatis
-- Melihat daftar pesanan dan detail satu pesanan
-- Mengubah status pesanan secara berurutan: `baru`, `diproses`, `selesai`
-- Respons error berbentuk JSON yang membawa data penyebab error
+- Menampilkan daftar seluruh unit komputer beserta tipe, tarif per jam, dan status ketersediaannya (`GET /api/computers`).
+- Mengelola data pelanggan meliputi melihat daftar pelanggan, melihat detail pelanggan beserta riwayat reservasinya, mendaftarkan pelanggan baru, dan menghapus pelanggan beserta pemulihan status komputer yang sedang dipesan (`GET /api/customers`, `GET /api/customers/{id}`, `POST /api/customers`, `DELETE /api/customers/{id}`).
+- Memproses reservasi komputer dengan pilihan skema harga (`HOURLY`, `PACKAGE`, `MEMBER`), pemotongan saldo pelanggan otomatis, dan pengubahan status ketersediaan komputer (`POST /api/reservations`), serta melihat seluruh data reservasi (`GET /api/reservations`).
+- Validasi aturan bisnis secara ketat menggunakan *custom exception* yang mengembalikan respons JSON terstruktur beserta data konteks error.
 
 **Aturan bisnis yang dijaga:**
 
-- Belanja minimal Rp50.000 mendapat diskon 10%
-- Pesanan tidak boleh kosong, dan semua roti yang dipesan harus ada
-- Status pesanan hanya boleh maju berurutan (`baru` ke `diproses` ke `selesai`) dan tidak boleh melompat
-- Tanggal ambil tidak boleh sebelum hari ini
+1. Rentang waktu reservasi harus valid (`end_time` wajib lebih akhir daripada `start_time`); jika tidak valid, sistem melempar `InvalidReservationTimeException`.
+2. Unit komputer yang berstatus tidak tersedia (`is_available = false`) tidak dapat direservasi ulang dan akan memicu `ComputerUnavailableException`.
+3. Saldo pelanggan (`balance`) harus mencukupi total biaya reservasi (`total_price`); jika kurang, sistem melempar `InsufficientBalanceException`.
+4. Penghapusan data pelanggan (`DELETE /api/customers/{id}`) otomatis mengembalikan status komputer yang sedang dipesan pada reservasi aktif menjadi tersedia kembali (`is_available = true`).
 
-## Pemenuhan Syarat Teknis
+### Pemenuhan Syarat Teknis
 
 | No | Syarat | Wujud di project |
-|---|---|---|
-| 1 | Minimal 8 class, satu tanggung jawab | Controller (`ProductController`, `OrderController`), Service (`OrderService`, `OrderStatusService`), Repository (`EloquentProductRepository`, `EloquentOrderRepository`), Model (`Product`, `Order`, `OrderItem`), Resource (`ProductResource`, `OrderResource`), Domain (`Cart`, `CartItem`) |
-| 2 | Inheritance dan composition | Inheritance: `BakeryException` menjadi induk `ProductNotFoundException`, `OrderNotFoundException`, `EmptyCartException`, dan `InvalidStatusTransitionException`. Composition: `Cart` tersusun dari objek `CartItem`, dan `Order` memiliki `OrderItem` |
-| 3 | Interface dengan minimal 2 implementasi | `DiscountPolicy` diimplementasikan oleh `NoDiscount` dan `BulkDiscount` |
-| 4 | Enum dengan behavior | `OrderStatus` dengan method `label()`, `next()`, dan `transitionTo()` |
-| 5 | Minimal 3 custom exception yang membawa data | `ProductNotFoundException` (`productId`), `OrderNotFoundException` (`orderId`), `EmptyCartException` (`customerName`), `InvalidStatusTransitionException` (`from`, `to`) |
-| 6 | Repository pattern dan DI lewat constructor | Binding di `app/Providers/AppServiceProvider.php`: `ProductRepositoryInterface` ke `EloquentProductRepository`, `OrderRepositoryInterface` ke `EloquentOrderRepository`, `DiscountPolicy` ke `BulkDiscount` |
-| 7 | Minimal 8 unit test lulus | Unit test di `tests/Unit`, dijalankan dengan `php artisan test` |
-| 8 | Class diagram (PlantUML) dan ERD | `docs/diagram/` |
+| -- | ------ | ---------------- |
+| 1 | Minimal 8 class, satu tanggung jawab | Terbagi dalam lapisan Controller (`ComputerController`, `CustomerController`, `ReservationController`), Service (`ReservationService`, `CustomerService`), Repository (`EloquentComputerRepository`, `EloquentCustomerRepository`, `EloquentReservationRepository`), Pricing (`HourlyPricing`, `MemberPricing`, `PackagePricing`), dan Model (`Computer`, `Customer`, `Reservation`) di `example-app/app/` |
+| 2 | Inheritance dan composition | **Inheritance:** `BasePricing` diwarisi oleh `HourlyPricing`, `MemberPricing`, dan `PackagePricing`, serta custom exception yang mewarisi `RuntimeException` / `InvalidArgumentException`. **Composition:** `ReservationService` dan `CustomerService` yang tersusun dari objek repository dan strategi harga |
+| 3 | Interface dengan minimal 2 implementasi | `PricingStrategy` diimplementasikan oleh `BasePricing` dan kelas turunannya (`HourlyPricing`, `MemberPricing`, `PackagePricing`), serta interface repository (`ComputerRepositoryInterface`, `CustomerRepositoryInterface`, `ReservationRepositoryInterface`) di `example-app/app/Repositories/Contracts/` |
+| 4 | Enum dengan behavior | `ComputerType` (memiliki method `label()`, `codePrefix()`, `multiplier()`) dan `ReservationStatus` (memiliki method `isActive()`, `canTransitionTo()`) di `example-app/app/Enums/` |
+| 5 | Minimal 3 custom exception yang membawa data | `ComputerUnavailableException`, `InsufficientBalanceException`, dan `InvalidReservationTimeException` di `example-app/app/Exceptions/` yang membawa data spesifik melalui method `contextData()` |
+| 6 | Repository pattern dan DI lewat constructor | Kontrak interface di `example-app/app/Repositories/Contracts/`, implementasi Eloquent di `example-app/app/Repositories/`, binding di `example-app/app/Providers/AppServiceProvider.php`, serta di-inject melalui `__construct` pada Service dan Controller |
+| 7 | Minimal 8 unit test lulus | 8 unit test pada `example-app/tests/Unit/WarnetDomainTest.php` yang menguji enum behavior, strategi pricing, dan custom exception |
+| 8 | Class diagram (PlantUML) dan ERD | Tersimpan di `docs/img/` |
+
+---
 
 ## Instalasi
 
@@ -42,17 +45,17 @@ Toko Roti Babeh adalah REST API yang dibangun dengan framework Laravel 12 dan PH
 
 Sebelum memulai, pastikan perangkat sudah memiliki:
 
-- PHP >= 8.2
-- Composer
-- MySQL (melalui Laragon atau XAMPP, nyalakan dulu MySQL-nya)
-- Git
-- Thunder Client (ekstensi VS Code) atau Postman untuk mencoba endpoint
+- **PHP** >= 8.4
+- **Composer**
+- **MySQL** (melalui Laragon atau XAMPP, nyalakan dulu MySQL-nya) atau **SQLite**
+- **Git**
+- **Thunder Client** (ekstensi VS Code) atau **Postman** untuk mencoba endpoint
 
 ### 1. Clone Repository
 
 ```bash
 git clone https://github.com/[username]/[nama-repository].git
-cd [nama-repository]
+cd [nama-repository]/example-app
 ```
 
 ### 2. Install Dependensi
@@ -75,15 +78,15 @@ Untuk Mac, Linux, Git Bash, atau PowerShell:
 cp .env.example .env
 ```
 
-Lalu sesuaikan koneksi database di file `.env`:
+Lalu sesuaikan koneksi database di file `.env` (contoh memakai SQLite):
 
 ```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=tokoroti_babeh
-DB_USERNAME=root
-DB_PASSWORD=
+DB_CONNECTION=sqlite
+# DB_HOST=127.0.0.1
+# DB_PORT=3306
+# DB_DATABASE=laravel
+# DB_USERNAME=root
+# DB_PASSWORD=
 ```
 
 ### 4. Generate Application Key
@@ -94,7 +97,7 @@ php artisan key:generate
 
 ### 5. Setup Database
 
-Buat tabel sekaligus isi data dummy (5 roti):
+Buat tabel sekaligus isi data dummy:
 
 ```bash
 php artisan migrate --seed
@@ -112,7 +115,7 @@ php artisan migrate:fresh --seed
 php artisan serve
 ```
 
-API dapat diakses di `http://localhost:8000/api/...`.
+API dapat diakses di `http://127.0.0.1:8000/api/...`.
 
 ### 7. Jalankan Unit Test
 
@@ -122,54 +125,61 @@ php artisan test
 
 ### 8. Import Collection API
 
-Import file `docs/collection/Toko-Roti-Babeh.postman_collection.json` ke Thunder Client atau Postman, lalu jalankan request secara berurutan. Jalankan dari database yang baru (`php artisan migrate:fresh --seed`) agar ID pada contoh sesuai.
+Import file collection JSON hasil export Thunder Client atau Postman, lalu jalankan request secara berurutan.
+
+---
 
 ## Alur Penggunaan
 
-1. Lihat daftar roti lewat `GET /api/products`.
-2. (Opsional) Tambah roti baru lewat `POST /api/products`, lalu ubah atau hapus lewat `PUT` dan `DELETE /api/products/{id}`.
-3. Buat pesanan lewat `POST /api/orders` dengan mengirim nama pemesan, tanggal ambil, dan daftar roti beserta jumlahnya.
-4. Lihat hasilnya lewat `GET /api/orders` atau `GET /api/orders/{id}`.
-5. Ubah status pesanan secara berurutan lewat `PATCH /api/orders/{id}/status`: `diproses`, lalu `selesai`.
+1. Cek daftar unit komputer yang tersedia beserta tarif per jamnya melalui `GET http://127.0.0.1:8000/api/computers`.
+2. Lihat daftar pelanggan melalui `GET http://127.0.0.1:8000/api/customers` atau daftarkan pelanggan baru lewat `POST http://127.0.0.1:8000/api/customers` (catat `id` pelanggan).
+3. Buat reservasi baru lewat `POST http://127.0.0.1:8000/api/reservations` dengan mengirimkan `customer_id`, `computer_id`, `start_time`, `end_time`, dan `pricing_type` (`HOURLY`, `PACKAGE`, atau `MEMBER`). Saldo pelanggan otomatis terpotong dan status ketersediaan komputer berubah menjadi `false`.
+4. Periksa daftar seluruh reservasi lewat `GET http://127.0.0.1:8000/api/reservations` atau lihat detail riwayat pelanggan melalui `GET http://127.0.0.1:8000/api/customers/{id}`.
+5. Jika pelanggan dihapus melalui `DELETE http://127.0.0.1:8000/api/customers/{id}`, sistem otomatis mengubah status komputer yang sedang dipesan pelanggan tersebut kembali menjadi tersedia (`true`).
+
+---
 
 ## Endpoint
 
 Semua request memakai header `Accept: application/json`.
 
-<!-- TODO: setelah API berjalan, ganti semua JSON di bawah dengan respons asli dari Postman atau Thunder Client -->
-
 | Method | URL | Deskripsi | Hasil |
-|---|---|---|---|
-| GET | `http://localhost:8000/api/products` | Menampilkan semua roti | **200**<br>`{"data":[{"id":1,"name":"Roti Cokelat","description":"Roti lembut isi cokelat lumer","price":8000}]}` |
-| GET | `http://localhost:8000/api/products/1` | Menampilkan satu roti berdasarkan ID | **200**<br>`{"data":{"id":1,"name":"Roti Cokelat","description":"Roti lembut isi cokelat lumer","price":8000}}` |
-| POST | `http://localhost:8000/api/products` | Menambahkan roti baru<br>Body: `{"name":"Roti Pandan","description":"Roti lembut aroma pandan","price":12000}` | **201**<br>`{"message":"Roti berhasil ditambahkan","data":{"id":6,"name":"Roti Pandan","description":"Roti lembut aroma pandan","price":12000}}` |
-| PUT | `http://localhost:8000/api/products/6` | Mengubah data roti<br>Body: `{"name":"Roti Pandan Spesial","description":"Roti pandan isi keju","price":13000}` | **200**<br>`{"message":"Roti berhasil diperbarui","data":{"id":6,"name":"Roti Pandan Spesial","description":"Roti pandan isi keju","price":13000}}` |
-| DELETE | `http://localhost:8000/api/products/6` | Menghapus roti berdasarkan ID | **200**<br>`{"message":"Roti berhasil dihapus"}` |
-| GET | `http://localhost:8000/api/orders` | Menampilkan semua pesanan | **200**<br>`{"data":[{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}]}` |
-| GET | `http://localhost:8000/api/orders/1` | Menampilkan satu pesanan berdasarkan ID | **200**<br>`{"data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
-| POST | `http://localhost:8000/api/orders` | Membuat pesanan baru<br>Body: `{"customer_name":"Budi","pickup_date":"2027-12-31","items":[{"product_id":1,"qty":2},{"product_id":2,"qty":1}]}` | **201**<br>`{"message":"Pesanan berhasil dibuat","data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"baru","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
-| PATCH | `http://localhost:8000/api/orders/1/status` | Mengubah status pesanan<br>Body: `{"status":"diproses"}` | **200**<br>`{"message":"Status pesanan diperbarui","data":{"id":1,"customer_name":"Budi","pickup_date":"2027-12-31","status":"diproses","total":25000,"items":[{"product_name":"Roti Cokelat","price":8000,"qty":2},{"product_name":"Roti Keju","price":9000,"qty":1}]}}` |
+| ------ | --- | --------- | ----- |
+| GET | `http://127.0.0.1:8000/api/computers` | Menampilkan semua data unit komputer (contoh 1 item) | **200** `{"data":[{"id":1,"code":"PC-01","name":"Regular Station 01","type":"REGULAR","hourly_rate":5000,"is_available":true,"created_at":"2026-12-09T03:50:34.000000Z","updated_at":"2026-12-09T03:50:34.000000Z"}]}` |
+| GET | `http://127.0.0.1:8000/api/customers` | Menampilkan semua data pelanggan (contoh 1 item) | **200** `{"data":[{"id":1,"name":"Budi Santoso","phone":"081234567890","is_member":false,"balance":100000,"created_at":"2026-12-09T03:50:34.000000Z","updated_at":"2026-12-09T03:50:34.000000Z"}]}` |
+| GET | `http://127.0.0.1:8000/api/customers/1` | Menampilkan satu pelanggan beserta daftar reservasinya berdasarkan ID | **200** `{"data":{"id":1,"name":"Budi Santoso","phone":"081234567890","is_member":false,"balance":100000,"created_at":"2026-12-09T03:50:34.000000Z","updated_at":"2026-12-09T03:50:34.000000Z","reservations":[]}}` |
+| POST | `http://127.0.0.1:8000/api/customers` | Menambahkan pelanggan baru.<br>Body: `{"name":"Andi Wijaya","phone":"081298765432","is_member":true,"balance":120000}` | **201** `{"message":"Customer berhasil dibuat.","data":{"name":"Andi Wijaya","phone":"081298765432","is_member":true,"balance":120000,"updated_at":"2026-12-09T04:18:16.000000Z","created_at":"2026-12-09T04:18:16.000000Z","id":3}}` |
+| DELETE | `http://127.0.0.1:8000/api/customers/1` | Menghapus pelanggan berdasarkan ID dan mengembalikan status komputer yang dipesan menjadi available | **200** `{"message":"Customer berhasil dihapus dan komputer yang dipesan kembali tersedia."}` |
+| GET | `http://127.0.0.1:8000/api/reservations` | Menampilkan semua data reservasi beserta relasi customer dan computer | **200** `{"data":[{"id":1,"customer_id":2,"computer_id":1,"start_time":"2026-12-08T10:00:00.000000Z","end_time":"2026-12-08T12:00:00.000000Z","pricing_type":"HOURLY","total_price":10000,"status":"CONFIRMED","created_at":"2026-12-09T04:21:31.000000Z","updated_at":"2026-12-09T04:21:31.000000Z","customer":{"id":2,"name":"Siti Aminah","phone":"082345678901","is_member":true,"balance":140000},"computer":{"id":1,"code":"PC-01","name":"Regular Station 01","type":"REGULAR","hourly_rate":5000,"is_available":false}}]}` |
+| POST | `http://127.0.0.1:8000/api/reservations` | Membuat reservasi baru.<br>Body: `{"customer_id":2,"computer_id":1,"start_time":"2026-12-08 10:00:00","end_time":"2026-12-08 12:00:00","pricing_type":"HOURLY"}` | **201** `{"message":"Reservasi berhasil dibuat.","data":{"customer_id":2,"computer_id":1,"start_time":"2026-12-08T10:00:00.000000Z","end_time":"2026-12-08T12:00:00.000000Z","pricing_type":"HOURLY","total_price":10000,"status":"CONFIRMED","updated_at":"2026-12-09T04:21:31.000000Z","created_at":"2026-12-09T04:21:31.000000Z","id":1,"customer":{"id":2,"name":"Siti Aminah","phone":"082345678901","is_member":true,"balance":140000},"computer":{"id":1,"code":"PC-01","name":"Regular Station 01","type":"REGULAR","hourly_rate":5000,"is_available":false}}}` |
 
-## Contoh Respons Error
+### Contoh Respons Error
 
 | Kondisi | Method dan URL | Hasil |
-|---|---|---|
-| Roti tidak ditemukan | GET `http://localhost:8000/api/products/999` | **404**<br>`{"message":"Roti dengan ID 999 tidak ditemukan.","error":"product_not_found","data":{"product_id":999}}` |
-| Pesanan tidak ditemukan | GET `http://localhost:8000/api/orders/999` | **404**<br>`{"message":"Pesanan dengan ID 999 tidak ditemukan.","error":"order_not_found","data":{"order_id":999}}` |
-| Validasi gagal | POST `http://localhost:8000/api/products`<br>Body: `{}` | **422**<br>`{"message":"The name field is required. (and 1 more error)","errors":{"name":["The name field is required."],"price":["The price field is required."]}}` |
-| Pesanan kosong | POST `http://localhost:8000/api/orders`<br>Body: `{"customer_name":"Budi","pickup_date":"2027-12-31","items":[]}` | **422**<br>`{"message":"Keranjang milik Budi masih kosong.","error":"empty_cart","data":{"customer_name":"Budi"}}` |
-| Status melompat | PATCH `http://localhost:8000/api/orders/1/status`<br>Body: `{"status":"selesai"}` (saat status masih `baru`) | **422**<br>`{"message":"Status baru tidak bisa diubah ke selesai.","error":"invalid_status_transition","data":{"from":"baru","to":"selesai"}}` |
+| ------- | -------------- | ----- |
+| Data tidak ditemukan | GET `http://127.0.0.1:8000/api/customers/999` | **404** `{"message":"No query results for model [App\\Models\\Customer] 999."}` |
+| Validasi input gagal | POST `http://127.0.0.1:8000/api/reservations` | **422** `{"message":"The customer id field is required.","errors":{"customer_id":["The customer id field is required."]}}` |
+| Waktu reservasi tidak valid (`InvalidReservationTimeException`) | POST `http://127.0.0.1:8000/api/reservations` | **422** `{"message":"Rentang waktu reservasi tidak valid.","error_code":"InvalidReservationTimeException","meta":{"start_time":"2026-12-08 14:00:00","end_time":"2026-12-08 12:00:00"}}` |
+| Komputer sedang tidak tersedia (`ComputerUnavailableException`) | POST `http://127.0.0.1:8000/api/reservations` | **422** `{"message":"Komputer PC-03 (ID: 3) sedang tidak tersedia.","error_code":"ComputerUnavailableException","meta":{"computer_id":3,"computer_code":"PC-03"}}` |
+| Saldo pelanggan tidak mencukupi (`InsufficientBalanceException`) | POST `http://127.0.0.1:8000/api/reservations` | **422** `{"message":"Saldo pelanggan tidak mencukupi.","error_code":"InsufficientBalanceException","meta":{"customer_id":1,"required_amount":10000,"current_balance":5000,"shortage":5000}}` |
+
+---
 
 ## ERD
 
-![ERD](docs/diagram/ERD.png)
+![ERD](docs/ERD.jpg)
+
+---
 
 ## Class Diagram
 
-![Class Diagram](docs/diagram/ClassDiagram.png)
+![Class Diagram](docs/classdiagram.jpg)
+
+---
 
 ## Tim Pengembang
 
-| Nama | NPM | Kontribusi |
-|---|---|---|
-| Rakha Athallah Fawwaz | 4525210061 | Seluruh pengerjaan: database dan migration, penerapan OOP (inheritance, composition, interface, enum, custom exception), repository pattern, service, controller API, unit test, ERD, class diagram, dan dokumentasi |
+| Nama              | NPM        | Kontribusi               |
+| ----------------- | ---------- | ------------------------ |
+| Prevansyah sjafar | 4525210057 | [Bagian yang dikerjakan] |
+| Sartria Mahardika | 4525210068 | [Bagian yang dikerjakan] |
